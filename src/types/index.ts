@@ -39,3 +39,19 @@ export interface ExecutionRecord {
   payloadDigest: string;
   receipt?: X402Receipt;
 }
+
+// Compile-time type assertions to guard against accidental widening of core unions.
+type AssertTrue<T extends true> = T;
+type IsEqual<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
+  ? true
+  : false;
+
+export type _ExecutionRecordStatusIsUnion = AssertTrue<
+  IsEqual<ExecutionRecord["status"], "PENDING" | "VERIFIED" | "FAILED">
+>;
+export type _ExecutionRecordReceiptIsOptional = AssertTrue<
+  IsEqual<ExecutionRecord["receipt"], X402Receipt | undefined>
+>;
+export type _X402PaymentRequirementSchemeIsLiteral = AssertTrue<
+  IsEqual<X402PaymentRequirement["scheme"], "x402">
+>;
