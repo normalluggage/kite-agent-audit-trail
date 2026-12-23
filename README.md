@@ -83,6 +83,18 @@ console.log("Execution Digest:", result.payloadDigest);
 
 ---
 
+## 🛡️ Input Validation & Error Handling
+
+Because every audit entry is cryptographically anchored, invalid input is rejected **before** it can be hashed into the Merkle tree. The engine performs defensive boundary checks on all public entry points:
+
+* **Configuration** — `agentId`, `accountAddress`, and `rpcEndpoint` must be non-empty strings; `settlementThreshold` must be a non-negative `bigint`; `timeoutMs` must be a positive finite number.
+* **Receipts** — the `X-Payment-Receipt` header is trimmed and rejected when empty, malformed, or missing required signature fields, returning a typed error rather than an unsigned entry.
+* **Operations** — `processOperation` requires a non-empty `action`; `parameters` must be a plain object and must serialize to a bounded payload size.
+
+Failures throw descriptive `Error` instances (never partial writes), so the audit trail remains verifiable after any rejected call. Callers should treat thrown errors as non-retryable until the input is corrected.
+
+---
+
 ## 🧪 Testing
 
 Run the included unit test suite:
