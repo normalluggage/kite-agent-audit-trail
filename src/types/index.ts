@@ -55,3 +55,98 @@ export type _ExecutionRecordReceiptIsOptional = AssertTrue<
 export type _X402PaymentRequirementSchemeIsLiteral = AssertTrue<
   IsEqual<X402PaymentRequirement["scheme"], "x402">
 >;
+
+// ---------------------------------------------------------------------------
+// Runtime boundary validation
+// ---------------------------------------------------------------------------
+
+const isNonEmptyString = (value: unknown): value is string =>
+  typeof value === "string" && value.trim().length > 0;
+
+const isFiniteNumber = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value);
+
+/**
+ * Runtime guard for X402PaymentRequirement.
+ * Rejects missing/empty identifiers, non-bigint or negative amounts,
+ * unknown networks, and non-positive expiry timestamps.
+ */
+export function isValidX402PaymentRequirement(
+  value: unknown
+): value is X402PaymentRequirement {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+
+  const candidate = value as Partial<X402PaymentRequirement>;
+
+  return (
+    candidate.scheme === "x402" &&
+    (candidate.network === "kite-testnet" || candidate.network === "kite-mainnet") &&
+    isFiniteNumber(candidate.chainId) &&
+    candidate.chainId > 0 &&
+    isNonEmptyString(candidate.payee) &&
+    typeof candidate.amount === "bigint" &&
+    candidate.amount >= BigInt(0) &&
+    isNonEmptyString(candidate.tokenAddress) &&
+    isNonEmptyString(candidate.nonce) &&
+    isFiniteNumber(candidate.expiry) &&
+    candidate.expiry > 0
+  );
+}
+
+/**
+ * Runtime guard for X402Receipt.
+ * Rejects missing/empty identifiers, non-bigint or negative amounts,
+ * and invalid optional block numbers.
+ */
+export function isValidX402Receipt(value: unknown): value is X402Receipt {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+
+  const candidate = value as Partial<X402Receipt>;
+
+  return (
+    isNonEmptyString(candidate.receiptId) &&
+    isNonEmptyString(candidate.payer) &&
+    isNonEmptyString(candidate.payee) &&
+    typeof candidate.amount === "bigint" &&
+    candidate.amount >= BigInt(0) &&
+    isNonEmptyString(candidate.signature) &&
+    isFiniteNumber(candidate.timestamp) &&
+    candidate.timestamp > 0 &&
+    (candidate.blockNumber === undefined ||
+      (isFiniteNumber(candidate.blockNumber) && candidate.blockNumber >= 0))
+  );
+}
+
+/**
+ * Assert that a value is a valid X402PaymentRequirement, throwing a
+ * descriptive TypeError otherwise. Useful at trust boundaries without
+ * altering any public API signature.
+ */
+export function assertValidX402PaymentRequirement(
+  value: unknown
+): asserts value is X402PaymentRequirement {
+  if (!isValidX402PaymentRequirement(value)) {
+    throw new TypeError(
+      "Invalid X402PaymentRequirement: expected scheme 'x402', known network, positive chainId, non-empty payee/tokenAddress/nonce, non-negative bigint amount, and positive expiry"
+    );
+  }
+}
+
+/**
+ * Assert that a value is a valid X402Receipt, throwing a descriptive
+ * TypeError otherwise. Useful at trust boundaries without altering any
+ * public API signature.
+ */
+export function assertValidX402Receipt(
+  value: unknown
+): asserts value is X402Receipt {
+  if (!isValidX402Receipt(value)) {
+    throw new TypeError(
+      "Invalid X402Receipt: expected non-empty receiptId/payer/payee/signature, non-negative bigint amount, positive timestamp, and optional non-negative blockNumber"
+    );
+  }
+}
