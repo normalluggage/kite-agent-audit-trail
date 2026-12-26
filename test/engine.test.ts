@@ -47,6 +47,29 @@ function runTests() {
   assert.strictEqual(stats.totalRecords, 2);
   assert.strictEqual(stats.verifiedCount, 1);
 
+  // Test 4: Boundary validation for receipt expiry and mismatched requirements
+  const expiredRequirement: X402PaymentRequirement = {
+    ...requirement,
+    nonce: "nonce-expired",
+    expiry: Date.now() - 1000,
+  };
+  const expiredReceipt = handler.generateReceipt(expiredRequirement);
+  assert.strictEqual(
+    handler.verifyReceipt(expiredReceipt, expiredRequirement),
+    false,
+    "expired receipts must not verify",
+  );
+
+  const mismatchedRequirement: X402PaymentRequirement = {
+    ...requirement,
+    nonce: "nonce-other",
+  };
+  assert.strictEqual(
+    handler.verifyReceipt(receipt, mismatchedRequirement),
+    false,
+    "receipts must not verify against a different requirement",
+  );
+
   console.log("✅ All kite-agent-audit-trail test assertions passed successfully!");
 }
 
