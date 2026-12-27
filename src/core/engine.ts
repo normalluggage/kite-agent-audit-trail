@@ -46,8 +46,15 @@ export class AgentAuditTrail {
    * @returns The newly created {@link ExecutionRecord}, already stored in the ledger.
    */
   public processOperation(payload: Record<string, unknown>, receipt?: X402Receipt): ExecutionRecord {
+    if (payload === null || typeof payload !== "object" || Array.isArray(payload)) {
+      throw new TypeError("processOperation: payload must be a non-null plain object");
+    }
+
     const id = `op_${crypto.randomBytes(8).toString("hex")}`;
     const payloadStr = JSON.stringify(payload);
+    if (typeof payloadStr !== "string") {
+      throw new TypeError("processOperation: payload is not serializable to JSON");
+    }
     const digest = crypto.createHash("sha256").update(payloadStr).digest("hex");
 
     const record: ExecutionRecord = {
