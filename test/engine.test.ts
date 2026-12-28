@@ -3,6 +3,16 @@ import { AgentAuditTrail } from "../src/core/engine";
 import { X402PaymentHandler } from "../src/x402/client";
 import { X402PaymentRequirement } from "../src/types";
 
+function assertReceiptVerification(
+  handler: X402PaymentHandler,
+  receipt: ReturnType<X402PaymentHandler["generateReceipt"]>,
+  requirement: X402PaymentRequirement,
+  expected: boolean,
+  message: string,
+): void {
+  assert.strictEqual(handler.verifyReceipt(receipt, requirement), expected, message);
+}
+
 function runTests() {
   console.log("Running test suite for kite-agent-audit-trail...");
 
@@ -54,8 +64,10 @@ function runTests() {
     expiry: Date.now() - 1000,
   };
   const expiredReceipt = handler.generateReceipt(expiredRequirement);
-  assert.strictEqual(
-    handler.verifyReceipt(expiredReceipt, expiredRequirement),
+  assertReceiptVerification(
+    handler,
+    expiredReceipt,
+    expiredRequirement,
     false,
     "expired receipts must not verify",
   );
@@ -64,8 +76,10 @@ function runTests() {
     ...requirement,
     nonce: "nonce-other",
   };
-  assert.strictEqual(
-    handler.verifyReceipt(receipt, mismatchedRequirement),
+  assertReceiptVerification(
+    handler,
+    receipt,
+    mismatchedRequirement,
     false,
     "receipts must not verify against a different requirement",
   );
