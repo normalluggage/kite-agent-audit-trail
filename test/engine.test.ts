@@ -3,6 +3,15 @@ import { AgentAuditTrail } from "../src/core/engine";
 import { X402PaymentHandler } from "../src/x402/client";
 import { X402PaymentRequirement } from "../src/types";
 
+/**
+ * Asserts the outcome of verifying an x402 receipt against a payment requirement.
+ *
+ * @param handler - The x402 payment handler used to verify the receipt.
+ * @param receipt - The receipt produced by `handler.generateReceipt`.
+ * @param requirement - The payment requirement the receipt is checked against.
+ * @param expected - Whether verification is expected to succeed (`true`) or fail (`false`).
+ * @param message - Assertion message shown when the expectation is not met.
+ */
 function assertReceiptVerification(
   handler: X402PaymentHandler,
   receipt: ReturnType<X402PaymentHandler["generateReceipt"]>,
@@ -13,6 +22,15 @@ function assertReceiptVerification(
   assert.strictEqual(handler.verifyReceipt(receipt, requirement), expected, message);
 }
 
+/**
+ * Runs the end-to-end test suite for kite-agent-audit-trail.
+ *
+ * Covers:
+ * 1. Basic operation processing (pending state and generated operation IDs).
+ * 2. x402 receipt generation and verification against a matching requirement.
+ * 3. Verified operation processing and aggregate engine statistics.
+ * 4. Boundary validation for expired receipts and mismatched requirements.
+ */
 function runTests() {
   console.log("Running test suite for kite-agent-audit-trail...");
 
@@ -28,11 +46,13 @@ function runTests() {
   engine.initialize();
 
   // Test 1: Operation processing
+  // A newly submitted operation should be recorded as PENDING with a generated op_ ID.
   const op = engine.processOperation({ action: "test_inference", query: "kite-protocol" });
   assert.strictEqual(op.status, "PENDING");
   assert.ok(op.id.startsWith("op_"));
 
   // Test 2: x402 receipt generation & verification
+  // A receipt generated for a valid requirement should verify successfully.
   const handler = new X402PaymentHandler("test-key", config.accountAddress);
   const requirement: X402PaymentRequirement = {
     scheme: "x402",
@@ -50,6 +70,7 @@ function runTests() {
   assert.ok(handler.verifyReceipt(receipt, requirement));
 
   // Test 3: Verified operation processing
+  // Processing an operation with a valid receipt should mark it VERIFIED and update stats.
   const verifiedOp = engine.processOperation({ action: "paid_execution" }, receipt);
   assert.strictEqual(verifiedOp.status, "VERIFIED");
 
@@ -58,6 +79,7 @@ function runTests() {
   assert.strictEqual(stats.verifiedCount, 1);
 
   // Test 4: Boundary validation for receipt expiry and mismatched requirements
+  // Receipts whose requirement has already expired must not verify.
   const expiredRequirement: X402PaymentRequirement = {
     ...requirement,
     nonce: "nonce-expired",
@@ -72,6 +94,7 @@ function runTests() {
     "expired receipts must not verify",
   );
 
+  // A receipt must not verify against a requirement with a different nonce.
   const mismatchedRequirement: X402PaymentRequirement = {
     ...requirement,
     nonce: "nonce-other",
