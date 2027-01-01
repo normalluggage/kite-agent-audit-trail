@@ -66,6 +66,9 @@ const isNonEmptyString = (value: unknown): value is string =>
 const isFiniteNumber = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value);
 
+const isNonNegativeBigint = (value: unknown): value is bigint =>
+  typeof value === "bigint" && value >= BigInt(0);
+
 /**
  * Runtime guard for X402PaymentRequirement.
  * Rejects missing/empty identifiers, non-bigint or negative amounts,
@@ -86,8 +89,7 @@ export function isValidX402PaymentRequirement(
     isFiniteNumber(candidate.chainId) &&
     candidate.chainId > 0 &&
     isNonEmptyString(candidate.payee) &&
-    typeof candidate.amount === "bigint" &&
-    candidate.amount >= BigInt(0) &&
+    isNonNegativeBigint(candidate.amount) &&
     isNonEmptyString(candidate.tokenAddress) &&
     isNonEmptyString(candidate.nonce) &&
     isFiniteNumber(candidate.expiry) &&
@@ -111,8 +113,7 @@ export function isValidX402Receipt(value: unknown): value is X402Receipt {
     isNonEmptyString(candidate.receiptId) &&
     isNonEmptyString(candidate.payer) &&
     isNonEmptyString(candidate.payee) &&
-    typeof candidate.amount === "bigint" &&
-    candidate.amount >= BigInt(0) &&
+    isNonNegativeBigint(candidate.amount) &&
     isNonEmptyString(candidate.signature) &&
     isFiniteNumber(candidate.timestamp) &&
     candidate.timestamp > 0 &&
