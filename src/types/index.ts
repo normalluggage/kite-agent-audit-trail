@@ -139,8 +139,8 @@ export function assertValidX402PaymentRequirement(
 
 /**
  * Assert that a value is a valid X402Receipt, throwing a descriptive
- * TypeError otherwise. Useful at trust boundaries without altering any
- * public API signature.
+ * TypeError otherwise. Useful at trust boundaries without altering
+ * any public API signature.
  */
 export function assertValidX402Receipt(
   value: unknown
@@ -151,3 +151,96 @@ export function assertValidX402Receipt(
     );
   }
 }
+
+// ---------------------------------------------------------------------------
+// Edge-case assertions for the runtime boundary guards.
+// These run at module load and fail fast if the guards regress.
+// ---------------------------------------------------------------------------
+
+const assertGuard = (condition: boolean, message: string): void => {
+  if (!condition) {
+    throw new Error(`Type guard assertion failed: ${message}`);
+  }
+};
+
+const validRequirement: X402PaymentRequirement = {
+  scheme: "x402",
+  network: "kite-testnet",
+  chainId: 2368,
+  payee: "0xPayee",
+  amount: BigInt(1),
+  tokenAddress: "0xToken",
+  nonce: "nonce-1",
+  expiry: 1_700_000_000,
+};
+
+assertGuard(
+  isValidX402PaymentRequirement(validRequirement),
+  "accepts a well-formed payment requirement"
+);
+assertGuard(
+  !isValidX402PaymentRequirement({ ...validRequirement, amount: BigInt(-1) }),
+  "rejects negative bigint amounts"
+);
+assertGuard(
+  !isValidX402PaymentRequirement({ ...validRequirement, network: "kite-devnet" }),
+  "rejects unknown networks"
+);
+assertGuard(
+  !isValidX402PaymentRequirement({ ...validRequirement, expiry: 0 }),
+  "rejects non-positive expiry"
+);
+assertGuard(
+  !isValidX402PaymentRequirement({ ...validRequirement, payee: "   " }),
+  "rejects whitespace-only payee"
+);
+assertGuard(
+  !isValidX402PaymentRequirement(null),
+  "rejects null values"
+);
+
+const validReceipt: X402Receipt = {
+  receiptId: "rcpt-1",
+  payer: "0xPayer",
+  payee: "0xPayee",
+  amount: BigInt(0),
+  signature: "0xsig",
+  timestamp: 1_700_000_000,
+};
+
+assertGuard(
+  isValidX402Receipt(validReceipt),
+  "accepts a well-formed receipt with zero amount and no blockNumber"
+);
+assertGuard(
+  !isValidX402Receipt({ ...validReceipt, blockNumber: -1 }),
+  "rejects negative block numbers"
+);
+assertGuard(
+  !isValidX402Receipt({ ...validReceipt, blockNumber: Number.NaN }),
+  "rejects non-finite block numbers"
+);
+assertGuard(
+  !isValidX402Receipt({ ...validReceipt, timestamp: 0 }),
+  "rejects non-positive timestamps"
+);
+assertGuard(
+  !isValidX402Receipt({ ...validReceipt, receiptId: "" }),
+  "rejects empty receipt identifiers"
+);
+
+let requirementThrew = false;
+try {
+  assertValidX402PaymentRequirement({ ...validRequirement, scheme: "other" });
+} catch (error) {
+  requirementThrew = error instanceof TypeError;
+}
+assertGuard(requirementThrew, "assertValidX402PaymentRequirement throws TypeError");
+
+let receiptThrew = false;
+try {
+  assertValidX402Receipt({ ...validReceipt, signature: "" });
+} catch (error) {
+  receiptThrew = error instanceof TypeError;
+}
+assertGuard(receiptThrew, "assertValidX402Receipt throws TypeError");
